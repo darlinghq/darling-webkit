@@ -20,6 +20,13 @@ if (DARLING)
     # SSE4.1, so 3e9 became -2^31 in JavaScript. With this option out of range
     # conversions saturate and the comparisons keep their meaning.
     add_compile_options(-fno-strict-float-cast-overflow)
+    # Clang 21 answers __has_feature(modules) with yes for C++20 and later,
+    # although no Clang module is involved. WebKit's headers read that as
+    # "imported as a Clang module" and leave most of their declarations out
+    # (WKWebViewInternal.h, many of PAL's SPI headers), so WebKit's own sources
+    # did not compile with it. Turning the compiler's C++20 module support off
+    # gives the answer clang 23 gives, and the one WebKit expects.
+    add_compile_options("$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:SHELL:-Xclang -fno-cxx-modules>")
     # There is no Swift compiler for Darling's build. Upstream builds without
     # Swift when it is compiled with the WebKit branch of clang
     # (CLANG_WEBKIT_BRANCH): PAL's and WebCore's CryptoKit code (PALSwift) is
