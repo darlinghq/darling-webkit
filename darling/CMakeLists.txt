@@ -214,8 +214,18 @@ foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 	endif ()
 	set(products "")
 	foreach (target IN LISTS targets)
+		if (target MATCHES "Process$")
+			continue () # the XPC services, below
+		endif ()
 		list(APPEND products "${binary_dir}/lib/${target}.framework/Versions/A/${target}")
 	endforeach ()
+	if (webcore)
+		# The services' executables are joined by darling_webkit_xpc_service(); Ninja
+		# needs to know that this project makes them.
+		foreach (identifier IN ITEMS com.apple.WebKit.WebContent com.apple.WebKit.Networking com.apple.WebKit.GPU)
+			list(APPEND products "${binary_dir}/lib/WebKit.framework/Versions/A/XPCServices/${identifier}.xpc/Contents/MacOS/${identifier}")
+		endforeach ()
+	endif ()
 	if (CMAKE_GENERATOR MATCHES "Make")
 		# $(MAKE) keeps the build in the jobserver of Darling's make
 		set(build_command "$(MAKE)" ${targets})
