@@ -9,8 +9,17 @@
 # installed as the frameworks of /System/Library/Frameworks.
 #
 # JavaScriptCore is built for every slice of DARLING_ARCHS. WebCore,
-# WebKitLegacy and WebKit only exist for the 64-bit slices, as on macOS; they
-# are built with the webkit component.
+# WebKitLegacy and WebKit are built with the webkit component, for the 64-bit
+# slices only: the current WebKit's sources need ARC and the non-fragile
+# Objective-C ABI, which the 32-bit slice does not have.
+#
+# macOS 10.14 ships all of them (and JavaScriptCore) with an i386 slice, and
+# 32-bit applications link against WebKit.framework, so that they would not
+# load without one. WebKit.framework therefore gets an i386 slice that is
+# Darling's WebKit stub (src/frameworks/WebKit), built for that slice alone by
+# Darling's own build when the webkit component is enabled and joined to the
+# real slices below. WebCore and WebKitLegacy are re-exported by WebKit and are
+# not linked by applications directly, so they have no i386 slice.
 
 include(ExternalProject)
 include(InstallSymlink)
@@ -272,22 +281,28 @@ endforeach ()
 
 # --- Joining the slices and installing --------------------------------------
 
-# darling_webkit_framework(<name> <archs> [PRIVATE] [IN <umbrella>])
+# darling_webkit_framework(<name> <archs> [PRIVATE] [IN <umbrella>] [STUB_SLICE <target>])
 #
 # Joins the slices of framework <name> into one file and installs the framework
-# the way add_framework() installs Darling's own. With IN, the framework is
+# the way add_framework() installs Darling's own. With STUB_SLICE, the file of
+# the library target <target> (built by Darling for a slice WebKit's build
+# cannot make) is joined as well. With IN, the framework is
 # installed inside the bundle of framework <umbrella>, in its
 # Versions/A/Frameworks. <name> is then an imported library, located at the
 # joined file, that Darling's other targets link against as they would against
 # a framework of add_framework().
 function(darling_webkit_framework name archs)
-	cmake_parse_arguments(FW "PRIVATE" "IN" "" ${ARGN})
+	cmake_parse_arguments(FW "PRIVATE" "IN;STUB_SLICE" "" ${ARGN})
 	set(slices "")
 	set(deps "")
 	foreach (arch IN LISTS archs)
 		list(APPEND slices "${CMAKE_CURRENT_BINARY_DIR}/${arch}/lib/${name}.framework/Versions/A/${name}")
 		list(APPEND deps webkit_${arch})
 	endforeach ()
+	if (FW_STUB_SLICE)
+		list(APPEND slices "$<TARGET_FILE:${FW_STUB_SLICE}>")
+		list(APPEND deps ${FW_STUB_SLICE})
+	endif ()
 	set(fat "${CMAKE_CURRENT_BINARY_DIR}/fat/${name}")
 	# The output is a stamp with the joined file as a byproduct, as in
 	# darling_lipo(): a target that links against the imported library depends
@@ -325,9 +340,11 @@ function(darling_webkit_framework name archs)
 	endif ()
 	set(dir "libexec/darling${root}/${name}.framework")
 	install(PROGRAMS "${fat}" DESTINATION "${dir}/Versions/A")
-	list(GET archs 0 first)
-	install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${first}/lib/${name}.framework/Versions/A/Resources"
-		DESTINATION "${dir}/Versions/A" OPTIONAL)
+	if (archs)
+		list(GET archs 0 first)
+		install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/${first}/lib/${name}.framework/Versions/A/Resources"
+			DESTINATION "${dir}/Versions/A" OPTIONAL)
+	endif ()
 	InstallSymlink(A "${CMAKE_INSTALL_PREFIX}/${dir}/Versions/Current")
 	InstallSymlink("Versions/Current/${name}" "${CMAKE_INSTALL_PREFIX}/${dir}/${name}")
 	InstallSymlink("Versions/Current/Resources" "${CMAKE_INSTALL_PREFIX}/${dir}/Resources")
@@ -435,9 +452,14 @@ endfunction()
 
 # WebCore and WebKitLegacy are frameworks inside WebKit's bundle, as on macOS
 # (their install names are set in WebKit's Source/*/PlatformMac.cmake), and
-# only exist for the 64-bit slices.
+# only exist for the 64-bit slices. WebKit also has the stub's i386 slice.
 if (COMPONENT_webkit)
-	darling_webkit_framework(WebKit "${DARLING_WEBKIT_WEBKIT_ARCHS}")
+	set(_webkit_stub_args "")
+	if ("i386" IN_LIST DARLING_ARCHS)
+		# defined by src/frameworks/WebKit
+		set(_webkit_stub_args STUB_SLICE WebKit_i386_stub)
+	endif ()
+	darling_webkit_framework(WebKit "${DARLING_WEBKIT_WEBKIT_ARCHS}" ${_webkit_stub_args})
 	darling_webkit_framework(WebCore "${DARLING_WEBKIT_WEBKIT_ARCHS}" IN WebKit)
 	darling_webkit_framework(WebKitLegacy "${DARLING_WEBKIT_WEBKIT_ARCHS}" IN WebKit)
 	# WebCore's Localizable.strings is copied by a script phase, which appends
