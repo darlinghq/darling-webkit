@@ -272,6 +272,10 @@ foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 		CMAKE_ARGS
 			"-DCMAKE_TOOLCHAIN_FILE=${toolchain}"
 			-DPORT=Mac
+			# The toolchain file sets this too, but in the first configure of a build
+			# directory CMake creates an empty cache entry over it. Without this, a later
+			# reconfigure adds -arch to every command, which recompiles everything.
+			"-DCMAKE_OSX_ARCHITECTURES=${arch}"
 			-DDARLING=ON
 			"-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
 			${_flag_args}
