@@ -232,6 +232,11 @@
     Ref { *_menuProxy }->captionStyleMenuDidClose();
 }
 
+- (void)captionStyleMenu:(PlatformMenu *)menu setPreviewProfileID:(NSString *)profileID
+{
+    protect(*_menuProxy)->captionStyleMenuSetPreviewProfileID(profileID);
+}
+
 @end
 
 namespace WebKit {
@@ -1121,6 +1126,15 @@ void WebContextMenuProxyMac::didDismissContextMenu(NSMenu *menu)
 #if ENABLE(VIDEO) // DARLING: as in the header
     if (m_captionStyleMenuController && [m_captionStyleMenuController hasAncestor:menu])
         captionStyleMenuDidClose();
+#endif
+}
+
+void WebContextMenuProxyMac::captionStyleMenuSetPreviewProfileID(const String& profileID)
+{
+#if ENABLE(VIDEO) // DARLING: the caption style menu is for media elements
+    protect(page())->setCaptionDisplaySettingsPreviewProfileID(m_frameInfo, profileID);
+#else
+    UNUSED_PARAM(profileID);
 #endif
 }
 

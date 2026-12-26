@@ -23,6 +23,10 @@ JavaScriptCore is built for every architecture that Darling is built for. The ot
 
 There are no tests for Darling's build in this repository. Darling has some in `tests/jsc` and `tests/src/webkit_*.m`. Its `webkit.yaml` workflow builds the `webkit` component when this submodule changes, and once a week.
 
+## Updating
+
+The sources are Apple's [`WebKit-7624.2.5.11.4`](https://github.com/apple-oss-distributions/WebKit/tree/WebKit-7624.2.5.11.4). [Updating Sources](https://docs.darlinghq.org/contributing/updating-sources/index.html#updating-sources) describes how to move to a newer release. Besides `darling`, our changes are in `Source/cmake` and the frameworks' `PlatformMac.cmake` files, and in `DARLING` and feature guards in the sources.
+
 ## Contributing
 
 See [Contributing](https://docs.darlinghq.org/contributing/index.html) for how to submit a pull request.
