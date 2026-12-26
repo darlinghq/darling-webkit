@@ -132,6 +132,13 @@ function(_darling_webkit_collect_libraries dir out)
 	set(result "")
 	get_property(targets DIRECTORY "${dir}" PROPERTY BUILDSYSTEM_TARGETS)
 	foreach (target IN LISTS targets)
+		# Not the Swift overlays (swift<module>): WebKit uses none of them, and
+		# waiting for the slowest one, SwiftUI, kept every slice from starting.
+		# The overlays that frameworks re-export have a placeholder with the same
+		# install name, which ld64 needs to find.
+		if (target MATCHES "^swift" AND NOT target MATCHES "_placeholder$")
+			continue()
+		endif ()
 		get_target_property(type ${target} TYPE)
 		if (type STREQUAL "SHARED_LIBRARY")
 			_darling_webkit_uses_product(${target} uses_webkit)
@@ -190,6 +197,23 @@ set(_tools
 
 set(DARLING_WEBKIT_VERSION_FLAGS
 	"-Wl,-current_version,${DARLING_WEBKIT_CURRENT_VERSION} -Wl,-compatibility_version,1")
+
+# Debug information is almost all of the size of WebKit's object files: about
+# 23 GB for one 64-bit slice with it, and one or two percent of that without.
+# It is left out unless asked for. The optimisation and the definitions of a
+# RelWithDebInfo build stay the same. The flags are passed in both cases,
+# because an already configured build of a slice keeps them in its cache.
+# Other build types keep CMake's flags: Debug has debug information anyway.
+option(DARLING_WEBKIT_DEBUG_INFO "Build WebKit and JavaScriptCore with debug information in a RelWithDebInfo build" OFF)
+if (DARLING_WEBKIT_DEBUG_INFO)
+	set(_relwithdebinfo_flags "-O2 -g -DNDEBUG")
+else ()
+	set(_relwithdebinfo_flags "-O2 -DNDEBUG")
+endif ()
+set(_flag_args "")
+foreach (lang C CXX OBJC OBJCXX ASM)
+	list(APPEND _flag_args "-DCMAKE_${lang}_FLAGS_RELWITHDEBINFO=${_relwithdebinfo_flags}")
+endforeach ()
 
 foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 	set(DARLING_WEBKIT_ARCH_FLAGS "")
@@ -255,8 +279,13 @@ foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 		CMAKE_ARGS
 			"-DCMAKE_TOOLCHAIN_FILE=${toolchain}"
 			-DPORT=Mac
+			# The toolchain file sets this too, but in the first configure of a build
+			# directory CMake creates an empty cache entry over it. Without this, a later
+			# reconfigure adds -arch to every command, which recompiles everything.
+			"-DCMAKE_OSX_ARCHITECTURES=${arch}"
 			-DDARLING=ON
 			"-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
+			${_flag_args}
 			-DCMAKE_INSTALL_NAME_DIR=/System/Library/Frameworks
 			-DCMAKE_BUILD_WITH_INSTALL_NAME_DIR=ON
 			-DENABLE_WEBCORE=${webcore}
