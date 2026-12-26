@@ -191,6 +191,23 @@ set(_tools
 set(DARLING_WEBKIT_VERSION_FLAGS
 	"-Wl,-current_version,${DARLING_WEBKIT_CURRENT_VERSION} -Wl,-compatibility_version,1")
 
+# Debug information is almost all of the size of WebKit's object files: about
+# 23 GB for one 64-bit slice with it, and one or two percent of that without.
+# It is left out unless asked for. The optimisation and the definitions of a
+# RelWithDebInfo build stay the same. The flags are passed in both cases,
+# because an already configured build of a slice keeps them in its cache.
+# Other build types keep CMake's flags: Debug has debug information anyway.
+option(DARLING_WEBKIT_DEBUG_INFO "Build WebKit and JavaScriptCore with debug information in a RelWithDebInfo build" OFF)
+if (DARLING_WEBKIT_DEBUG_INFO)
+	set(_relwithdebinfo_flags "-O2 -g -DNDEBUG")
+else ()
+	set(_relwithdebinfo_flags "-O2 -DNDEBUG")
+endif ()
+set(_flag_args "")
+foreach (lang C CXX OBJC OBJCXX ASM)
+	list(APPEND _flag_args "-DCMAKE_${lang}_FLAGS_RELWITHDEBINFO=${_relwithdebinfo_flags}")
+endforeach ()
+
 foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 	set(DARLING_WEBKIT_ARCH_FLAGS "")
 	set(arch_args "")
@@ -257,6 +274,7 @@ foreach (arch IN LISTS DARLING_WEBKIT_JSC_ARCHS)
 			-DPORT=Mac
 			-DDARLING=ON
 			"-DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE}"
+			${_flag_args}
 			-DCMAKE_INSTALL_NAME_DIR=/System/Library/Frameworks
 			-DCMAKE_BUILD_WITH_INSTALL_NAME_DIR=ON
 			-DENABLE_WEBCORE=${webcore}
